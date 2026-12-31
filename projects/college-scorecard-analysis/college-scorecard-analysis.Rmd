@@ -1,0 +1,265 @@
+---
+title: "Final Project"
+author: "Muhib Khan"
+date: "`r Sys.Date()`"
+documentclass: article
+geometry: margin=1in
+fontsize: 11pt
+output:
+  pdf_document:
+    toc: false
+    df_print: kable
+    fig_caption: false
+    number_sections: false
+    dev: pdf
+    highlight: tango
+  html_document:
+    theme: default
+    self_contained: true
+    toc: false
+    df_print: kable
+    fig_caption: false
+    number_sections: false
+    smart: true
+    dev: svg
+---
+
+```{r setup, include = FALSE}
+# Course-provided setup chunk retained for reproduction. The original analysis follows below.
+# Set knitr options
+knitr::opts_chunk$set(
+  echo = TRUE,
+  eval = TRUE,
+  fig.width = 5,
+  fig.asp = 0.618,
+  out.width = "70%",
+  dpi = 120,
+  fig.align = "center",
+  cache = FALSE
+)
+# Load required packages
+suppressPackageStartupMessages(library(tidyverse))
+suppressPackageStartupMessages(library(infer))
+suppressPackageStartupMessages(library(modelr))
+suppressPackageStartupMessages(library(broom))
+# Load dataset
+college <- read_rds("college.rds") %>%
+  type_convert(
+    na=combine("", "NA", "PrivacySuppressed")
+  )
+# Set seed
+set.seed(98261936)
+```
+
+## Introduction
+The focus of this project's analysis is to examine whether there is a relationship between percentage of pell grant recipients at a college, usually indicating low income students, and the median earning of those colleges' graduates. This question is interesting because it highlights the level to which colleges that serve more low income students are enabling upward socioeconomic mobility. To investigate, we will analyze two variables: Percent_Pell_Recipients (a continuous explanatory variable) and Median_Earnings (a continuous response variable). A linear regression model will be used to assess the significance of this relationship, providing insights into how well these institutions support their low income students in achieving upward class mobility, ultimately contributing to the financial success of all their graduates.
+
+## Preprocessing
+```{r}
+# Column extraction and renaming
+college_reduced <- college %>%
+  select(PCTPELL, MD_EARN_WNE_P10, CONTROL) %>%
+  mutate(
+    Percent_Pell_Recipients = PCTPELL,
+    Median_Earnings = MD_EARN_WNE_P10,
+    Institution_Control = CONTROL
+  ) %>%
+  select(-PCTPELL, -MD_EARN_WNE_P10, -CONTROL) %>%
+  mutate(
+    Institution_Control = recode(
+      Institution_Control,
+      `1` = "Public",
+      `2` = "Private Nonprofit",
+      `3` = "Private For-Profit"
+    )
+  )
+
+write_csv(college_reduced, "college_reduced.csv")
+```
+Created new dataset (college_reduced) and saved columns being used in my analysis. Renamed those to become more human readable. 
+
+## Visualization
+### i. Histogram
+The purpose of the histogram is to examine the distribution of the percentage of Pell Grant recipients, a continuous variable. This helps us understand how many colleges serve different proportions of low-income students.
+```{r}
+college_reduced %>%
+  ggplot(aes(x = Percent_Pell_Recipients)) +
+  geom_histogram(bins = 50) +
+  labs(
+    title = "Distribution of Percent Pell Recipients",
+    x = "Percent Pell Recipients",
+    y = "Count"
+  )
+```
+The histogram shows that most colleges have a relatively low percentage of Pell Grant recipients, with a peak around 38%. The distribution is right-skewed, with some colleges serving significantly higher proportions of low-income students.
+
+
+### ii. Scatter Plot
+The purpose of the scatter plot is to explore how the relationship between Pell Grant recipients and college students' median earnings differs across institution types (i.e. Public, Private Nonprofit, and Private For-Profit).
+```{r}
+college_reduced %>%
+  ggplot(aes(x = Percent_Pell_Recipients, y = Median_Earnings)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  facet_wrap(~ Institution_Control) +
+  ylim(0, 125000) +
+  labs(
+    title = "Relationship Between Pell Recipients and Median Earnings",
+    x = "Percent Pell Recipients",
+    y = "Median Earnings ($)"
+  )
+```
+This faceted scatter plot reveals the variation between variables across institution types:
+
+ * Public Institutions: A weak negative trend that suggests that higher percentages of Pell Grant recipients have slightly lower median earnings.
+ * Private Nonprofit Institutions: A trend with generally higher earnings for non-Pell Grant recipients. A stronger negative trend than public institutions, however still overall weak.
+ * Private For-Profit Institutions: The trendline is less clear since their is greater variability, but median earnings tend to be lower than in other categories and still has a weak negative trend.
+
+### iii. Boxplot
+The purpose of the boxplot is to compare the distribution of college students' median earnings across different institutional categories (i.e. Public, Private Nonprofit, and Private For-Profit). Faceting allows us to visualize variations across these categories.
+```{r, fig.width=10}
+college_reduced %>%
+  ggplot(aes(x = Institution_Control, y = Median_Earnings, fill = Institution_Control)) +
+  geom_boxplot() +
+  labs(
+    title = "Median Earnings by Institution Control",
+    x = "Institution Type",
+    y = "Median Earnings ($)"
+  )
+```
+The boxplots show significant differences in median earnings based on institution type. Private nonprofit colleges generally have the highest median earnings, public colleges are more moderate with less variation, and private for-profit colleges show both lower medians and greater variability.
+
+## Summary Statistics
+### i. Percent_Pell_Recipients (Continuous Variable)
+```{r}
+college_reduced %>%
+  summarize(
+    Mean_Pell = mean(Percent_Pell_Recipients, na.rm = TRUE),
+    Med_Pell = median(Percent_Pell_Recipients, na.rm = TRUE),
+    Range_Pell = diff(range(Percent_Pell_Recipients, na.rm = TRUE)),
+    SD_Pell = sd(Percent_Pell_Recipients, na.rm = TRUE),
+    IQR_Pell = IQR(Percent_Pell_Recipients, na.rm = TRUE)
+  )
+```
+- Mean_Pell: The average percentage of Pell Grant recipients across all colleges in 48.19%, indicating a little less than half of the students are low income
+- Med_Pell: The median percentage of Pell Grant recipients is 46.22%, which is slightly lower than the mean. This indicates a right-skewed distribution
+- Range_Pell: The range is 100%, meaning there are colleges where either all or none of the students are Pell Grant recipients
+- SD_Pell: The standard deviation is 22.23%, indicating moderate variability in the proportion of Pell Grant recipients across colleges
+- IQR_Pell: The interquartile range is 33.88%, meaning the middle 50% of colleges have Pell Grant recipient percentages between 29.28% (Q1) and 63.16% (Q3)
+
+### ii. Median_Earnings (Continuous Variable)
+```{r}
+college_reduced %>%
+  summarize(
+    Mean_Earnings = mean(Median_Earnings, na.rm = TRUE),
+    Med_Earnings = median(Median_Earnings, na.rm = TRUE),
+    Range_Earnings = diff(range(Median_Earnings, na.rm = TRUE)),
+    SD_Earnings = sd(Median_Earnings, na.rm = TRUE),
+    IQR_Earnings = IQR(Median_Earnings, na.rm = TRUE)
+  )
+```
+- Mean_Earnings: The average median earnings of graduates are $35,199.40, suggesting that graduates from these colleges generally have modest income levels
+- Med_Earnings: The median earnings are $32,700, which is lower than the mean. This indicates a slightly right-skewed distribution
+- Range_Earnings: The range of earnings is $239,200, showing a large disparity between colleges with the lowest and highest graduate earnings. This reflects the variability in graduate outcomes, likely influenced by confounding factors.
+- SD_Earnings: The standard deviation is $15,839.07, showing considerable variability in graduate earnings around the mean, with many graduates earning either significantly less or significantly more than the average.
+- IQR_Earnings: The interquartile range is $16,600, indicating that the middle 50% of colleges have graduate earnings between $24,400 (Q1) and $41,000 (Q3).
+
+## Data Analysis
+### Linear Model
+A linear model will be used to assess the relationship between the percentage of Pell Grant recipients at a college (Percent_Pell_Recipients) and the median earnings of its graduates (Median_Earnings)
+```{r}
+# Create linear model
+linear_model <- lm(Median_Earnings ~ Percent_Pell_Recipients, data = college_reduced)
+
+# Model Report
+tidy_results <- tidy(linear_model)
+
+model_performance <- glance(linear_model)
+
+# View results
+summary(linear_model) # Whole summary
+
+tidy_results # Coefficients
+
+model_performance %>% # R^2
+  select(r.squared, adj.r.squared)
+```
+Min = -31,911\
+1Q = -7,367\
+Median = -936\
+3Q = 5,866\
+Max = 84,852\
+
+The median residual is close to zero (-936), suggesting that the model does not consistently over- or under-predict earnings. The 1Q and 3Q values indicate that 50% of the residuals lie between approximately -7,367 and 5,866, which shows the typical range of prediction errors. The min and max residuals (-31,911 and 84,852) highlight potential outliers where predictions deviate substantially from the observed values.
+
+Slope = -33124.22 (std err of 737.83)\
+Intercept = 50103.54 (std err of 384.67)\
+$R^2$ = 0.2952 (adj 0.2950)\
+
+The slope represents the change in Median_Earnings. Since it is a percentage, it means that for every 100% increase in Pell Grant recipients, the median earnings decrease by 33,124.22 dollars (or 331.24 dollars every 1% increase).The model explains about 29.5% of the variability in Median_Earnings using Percent_Pell_Recipients. This means there is a moderate relationship between the variables, with a significant proportion of variability left unexplained by the model.
+
+The linear model predicts a decrease in median earnings as the percentage of Pell Grant recipients increases. For every 1% increase in Pell Grant recipients, the median earnings decrease by approximately 331.24 dollars. When there are no Pell Grant recipients, the predicted median earnings are 50,103.54 dollars. Both the intercept and slope are highly statistically significant, as indicated by p-values of 0 (likely due to R's limitations).
+
+
+### Add predicted and residual values to dataset
+```{r}
+model_df <- college_reduced %>%
+  drop_na(Percent_Pell_Recipients, Median_Earnings) %>%
+  mutate(
+    pred = predict(linear_model),
+    resid = residuals(linear_model)
+  )
+```
+
+### Observed vs Predicted Plot
+This plot evaluates how well our predicted values align with the observed values from the model.
+```{r}
+model_df %>%
+  ggplot() +
+  geom_point(aes(x = pred, y = Median_Earnings), alpha = 0.45) +
+  geom_abline(slope = 1, intercept = 0, color = "red") +
+  labs(
+    title = "Observed vs. Predicted Plot",
+    x = "Predicted Median Earnings ($)",
+    y = "Observed Median Earnings ($)"
+  )
+```
+The linearity assumption is moderately met, except at the extremes. While the plot shows the general trend in the data and provides good predictions for colleges with median earnings in the $20,000–$40,000 range, it is inaccurate at predicting for colleges at the extreme right of earnings distribution. This suggests that other factors other than the percentage of Pell Grant recipients play a role in graduate earnings, such as institutional characteristics or geographic location.
+
+### Residual vs Predicted Plot
+This plot assesses the assumption of constant variance of residuals.
+```{r}
+model_df %>%
+  ggplot() +
+  geom_point(aes(x = pred, y = resid), alpha = 0.45) +
+  geom_hline(yintercept = 0, color = "red") +
+  labs(
+    title = "Residuals vs. Predicted Plot",
+    x = "Predicted Median Earnings ($)",
+    y = "Residuals"
+  )
+```
+Since the variability in residuals increases in higher predicted earnings, the assumption of Constant Variance of Residuals is not met. The plot suggests that the linear regression model captures the overall trend well, as the residuals are centered around 0. However, the increasing spread of residuals at higher predicted earnings (Greater X values) points to constant variance, which could affect the reliability of the model for colleges that produce students with higher median earnings. Outliers tell us to consider additional predictors to improve the model's explanatory power.
+
+### Q-Q Plot
+This plot checks the assumption that residuals follow a normal distribution.
+```{r}
+model_df %>%
+  ggplot() +
+  geom_qq(aes(sample = resid)) +
+  geom_qq_line(aes(sample = resid), color = "red") +  # Reference line
+  labs(title = "Q-Q Plot")
+```
+The assumption of a normal distribution is mostly met. The residuals are mostly normal, except at a bit of the left tail and a lot of the right tail, supporting the linear regression assumption of normality, except at the extremes. The deviations at the extremes might impact the reliability of the model's predictions for colleges with extremely high or low median earnings.
+
+## Conclusion
+This project aimed to investigate whether there is a relationship between the percentage of Pell Grant recipients at a college, an indicator for low income students, and the median earnings of graduates. Our findings indicate there is a significant negative relationship between these two variables. Our linear model predicts that for every 1% increase of the percentage of Pell Grant recipients at a college, the median earnings of its graduates decrease by about \$331. This relationship is significant as evidenced by a p-value significantly less than 0.001. The $R^2$ value, however, indicates that the percentage of Pell Grant recipients only accounts for 29.5% of the variability of graduate earnings, or less than a third. This highlights the influence of other unmeasured factors.
+
+The plots provide more insight about the model's performance and limitations. The observed vs. predicted plot shows the model gets the general trend, but struggles with the extreme earnings. The residuals vs. predicted plot shows that there is variable variance of residuals with higher predicted earnings. The Q-Q plot shows normality for most residuals, but deviations at the extreme tails. These findings suggest that while the model provides meaningful understanding of the general relationship between these two variables, additional predictors would help its explanatory power.
+
+Finally, these results highlight an important issue regarding socioeconomic mobility in post-secondary education. Colleges that serve more Pell Grant recipients appear to face challenges in ensuring similar economic outcomes for their graduates to colleges that serve less. This raises questions about systemic inequities in resource allocation, institutional support, or other barriers that affect low income students disproportionately. It is important, however, to acknowledge that the results are regarding colleges as institutions and not individual students. Further research could be done to include additional characteristics or explore low income student populations directly. Overall, this analysis shows the importance of supporting colleges that serve vulnerable populations in achieving equitable outcomes for **ALL** students.
+
+
+
+
+

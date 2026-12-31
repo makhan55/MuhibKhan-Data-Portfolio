@@ -1,0 +1,13 @@
+{
+  "vehicle_capacity_kwh": 85,
+  "source_reconstruction_capacity_kwh": 91,
+  "sensitivity_capacities_kwh": [85, 91, 93],
+  "efficiency": 0.95,
+  "constant_kw": 150,
+  "anchor_spacing": 10,
+  "time_step_minutes": 0.05,
+  "charger_caps_kw": [50, 100, 150, 250],
+  "windows": [[10, 80], [20, 80], [10, 90], [90, 100], [10, 100]],
+  "start_soc": [0, 10, 20, 30, 40, 50, 60, 70],
+  "target_soc": [80, 90, 100]
+}

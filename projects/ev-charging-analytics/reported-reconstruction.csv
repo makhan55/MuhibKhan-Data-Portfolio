@@ -1,0 +1,4 @@
+model,mae_minutes,rmse_minutes,max_absolute_error_minutes
+Constant 150 kW,5.478,10.908,46.668
+10% anchors,2.122,2.157,2.657
+Full SOC curve,0.063,0.064,0.131

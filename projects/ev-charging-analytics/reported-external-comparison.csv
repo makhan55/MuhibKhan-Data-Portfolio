@@ -1,0 +1,5 @@
+benchmark,window,capacity_kwh,model_minutes,published_minutes,error_percent
+Honda manufacturer estimate,20-80%,85,28.20,35,-19.42
+Honda manufacturer estimate,20-80%,91,30.19,35,-13.74
+Car and Driver AWD test,10-90%,85,44.57,48,-7.16
+Car and Driver AWD test,10-90%,91,47.71,48,-0.60
